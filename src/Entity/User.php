@@ -2,29 +2,42 @@
 
 namespace App\Entity;
 
-use App\Entity\Entity;
+use Doctrine\ORM\Mapping as ORM;
 use Mithridatem\Validation\Attributes\Email;
 use Mithridatem\Validation\Attributes\Length;
 use Mithridatem\Validation\Attributes\NotBlank;
 
+#[ORM\Entity]
+#[ORM\Table(name: '`user`')]
 class User implements Entity
 {
+    #[ORM\Id]
+    #[ORM\GeneratedValue(strategy: 'IDENTITY')]
+    #[ORM\Column(name: 'id_user')]
     private ?int $id = null;
     #[NotBlank]
     #[Length(min: 2, max: 50)]
+    #[ORM\Column(length: 50)]
     private ?string $firstname;
     #[NotBlank]
     #[Length(min: 2, max: 50)]
+    #[ORM\Column(length: 50)]
     private ?string $lastname;
     #[NotBlank]
     #[Email]
+    #[ORM\Column(length: 50, unique: true)]
     private ?string $email;
     #[NotBlank]
-    #[Length(min: 4, max: 50)]
+    #[Length(min: 4, max: 100)]
+    #[ORM\Column(name: 'hash_password', length: 100)]
     private ?string $hashPassword;
+    #[ORM\Column(name: '`grant`', length: 50, nullable: true)]
     private ?string $grant = null;
+    #[ORM\Column(name: 'img_profil', length: 200, nullable: true)]
     private ?string $imgProfil = null;
+    #[ORM\Column(name: 'created_at', type: 'datetime_immutable', options: ['default' => 'CURRENT_TIMESTAMP'])]
     private ?\DateTimeImmutable $createdAt = null;
+    #[ORM\Column(name: 'updated_at', type: 'datetime_immutable', nullable: true)]
     private ?\DateTimeImmutable $updatedAt = null;
 
     public function __construct(
