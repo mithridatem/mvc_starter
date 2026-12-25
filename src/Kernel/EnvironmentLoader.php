@@ -14,6 +14,8 @@ final class EnvironmentLoader
 {
     private const VARIABLES = [
         'APP_ENV',
+        'DATABASE_DRIVER',
+        'DATABASE_PATH',
         'DATABASE_HOST',
         'DATABASE_PORT',
         'DATABASE_NAME',

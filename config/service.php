@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Database\ConnectionFactory;
+use App\Database\DoctrineFactory;
+use Doctrine\ORM\EntityManagerInterface;
 use App\Security\CsrfTokenManager;
 use App\Security\CsrfTokenManagerInterface;
 use App\Security\StatelessCsrfTokenManager;
@@ -14,6 +16,11 @@ return static function (Container $container): void {
     $container->factory(
         PDO::class,
         static fn (): PDO => ConnectionFactory::create()->connect()
+    );
+
+    $container->factory(
+        EntityManagerInterface::class,
+        static fn (): EntityManagerInterface => DoctrineFactory::create()
     );
 
     // La stratégie historique reste active par défaut.

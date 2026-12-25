@@ -1,0 +1,16 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Kernel\EnvironmentLoader;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\Console\ConsoleRunner;
+use Doctrine\ORM\Tools\Console\EntityManagerProvider\SingleManagerProvider;
+use Mithridatem\Autowiring\Container;
+
+$root = dirname(__DIR__);
+require $root . '/vendor/autoload.php';
+
+(new EnvironmentLoader())->load($root);
+$container = (new Container())->load($root . '/config/service.php');
+ConsoleRunner::run(new SingleManagerProvider($container->get(EntityManagerInterface::class)));

@@ -1,0 +1,29 @@
+name: Web Doctrine
+on:
+  push:
+    branches: [feat/web-doctrine]
+permissions:
+  contents: read
+jobs:
+  sqlite:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.2', '8.4']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_sqlite
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist
+      - run: php tests/doctrine_test.php
+      - run: php tests/database_connection_test.php
+      - run: php tests/environment_loader_test.php
+      - run: php tests/web_kernel_test.php
+      - run: |
+          mkdir -p var
+          export DATABASE_DRIVER=sqlite DATABASE_PATH=var/demo.sqlite
+          php bin/doctrine orm:schema-tool:create
+          php bin/doctrine orm:validate-schema

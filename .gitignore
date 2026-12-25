@@ -9,3 +9,5 @@
 /var/*.sqlite
 /var/*.sqlite-*
 /var/*.db
+
+/var/doctrine/

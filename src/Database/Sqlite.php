@@ -20,6 +20,14 @@ final class Sqlite implements ConnectionInterface
             throw new RuntimeException('Extension PHP pdo_sqlite requise.');
         }
 
+        return new PDO('sqlite:' . self::path(), null, null, [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        ]);
+    }
+
+    public static function path(): string
+    {
         $path = trim($_ENV['DATABASE_PATH'] ?? 'var/database.sqlite');
         if ($path === '' || $path === ':memory:') {
             throw new RuntimeException('DATABASE_PATH doit désigner un fichier SQLite.');
@@ -38,9 +46,10 @@ final class Sqlite implements ConnectionInterface
             throw new RuntimeException('Ne pas stocker SQLite dans le répertoire public.');
         }
 
-        return new PDO('sqlite:' . $filename, null, null, [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        ]);
+        if (is_link($filename)) {
+            throw new RuntimeException('Le fichier SQLite ne doit pas être un lien symbolique.');
+        }
+
+        return $filename;
     }
 }

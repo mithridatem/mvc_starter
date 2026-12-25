@@ -4,6 +4,9 @@
   "require": {
     "php": "^8.2",
     "ext-pdo": "*",
+    "doctrine/orm": "^3.6",
+    "doctrine/dbal": "^4",
+    "symfony/cache": "^7.4",
     "mithridatem/router": "^1.7.1",
     "mithridatem/validation": "^1.2.1",
     "mithridatem/autowiring": "^1.4.2",
