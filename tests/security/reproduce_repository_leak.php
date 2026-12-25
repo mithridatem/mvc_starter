@@ -9,25 +9,10 @@ require dirname(__DIR__, 2) . '/vendor/autoload.php';
 use App\Entity\User;
 use App\Repository\UserRepository;
 
-final class SimulatedDatabaseFailure extends PDO
-{
-    public function __construct() {}
-
-    public function getAttribute(int $attribute): mixed
-    {
-        return $attribute === PDO::ATTR_DRIVER_NAME ? 'mysql' : null;
-    }
-
-    public function prepare(string $query, array $options = []): PDOStatement|false
-    {
-        throw new PDOException('internal SQL detail: private_database_name');
-    }
-
-    public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs): PDOStatement|false
-    {
-        throw new PDOException('internal SQL detail: private_database_name');
-    }
-}
+use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception as DatabaseException;
+use Doctrine\ORM\EntityManager;
+use Doctrine\ORM\ORMSetup;
 
 function verifyRepository(bool $condition, string $message): void
 {
@@ -36,20 +21,25 @@ function verifyRepository(bool $condition, string $message): void
     }
 }
 
-$repository = new UserRepository(new SimulatedDatabaseFailure());
+// Le schéma absent provoque une vraie erreur DBAL sur chaque lecture.
+$em = new EntityManager(
+    DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]),
+    ORMSetup::createAttributeMetadataConfiguration([dirname(__DIR__, 2) . '/src/Entity'], true)
+);
+$repository = new UserRepository($em);
 foreach (['find' => static fn () => $repository->find(1), 'findAll' => static fn () => $repository->findAll()] as $name => $call) {
     ob_start();
     $exception = null;
     try {
         $call();
-    } catch (PDOException $caught) {
+    } catch (DatabaseException $caught) {
         $exception = $caught;
     } finally {
         $output = (string) ob_get_clean();
     }
 
-    verifyRepository($exception instanceof PDOException, "$name must propagate PDO errors.");
-    verifyRepository($output === '', "$name exposed a PDO exception in the HTTP output.");
+    verifyRepository($exception instanceof DatabaseException, "$name must propagate DBAL errors.");
+    verifyRepository($output === '', "$name exposed a DBAL exception in the HTTP output.");
 }
 
 $base = [

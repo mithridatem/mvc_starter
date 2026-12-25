@@ -1,8 +1,8 @@
-# Guide d'utilisation — Profil Advanced Web
+# Guide d'utilisation — Profil Web Doctrine
 
-> **Objectif :** développer une application Web PHP avec séparation des responsabilités, DTO, validation, services, repository PDO, injection de dépendances, session et protection CSRF.
+> **Objectif :** développer une application Web PHP avec séparation des responsabilités, DTO, validation, services, repository Doctrine, injection de dépendances, session et protection CSRF.
 
-Ce guide décrit **les fichiers effectivement générés**, synchronisés avec le profil `variant/web-session-csrf` de `project_exemple` et le bootstrap léger `Application / RouterFactory`.
+Le profil Web Doctrine conserve le démarrage via `Application` et `RouterFactory`.
 
 ## 1. Préparer l'environnement
 
@@ -58,11 +58,11 @@ Un jeton CSRF absent ou invalide est rejeté **avant** l'exécution du contrôle
 | `src/Kernel/RouterFactory.php` | Configure le routeur, les middlewares, les grants et la découverte des routes |
 | `src/Security/GuestNavigation.php` | Conserve la dernière page GET autorisée en session ; redirection locale des utilisateurs connectés sur les routes invitées |
 | `src/Kernel/WebErrorHandler.php` | Transforme les exceptions en réponses HTML échappées |
-| `config/service.php` | Déclare la factory PDO et les paramètres du service d'upload |
+| `config/service.php` | Déclare les factories Doctrine et PDO et les paramètres du service d'upload |
 | `src/Controller/` | Actions HTTP, rendu des templates et redirections |
 | `src/DTO/` | Objets représentant les données d'entrée |
 | `src/Service/` | Cas d'utilisation métier |
-| `src/Repository/` | Requêtes SQL, hydratation des entités |
+| `src/Repository/` | Accès aux comptes avec Doctrine ORM |
 | `src/Entity/` | Objets métier |
 | `src/Middleware/` | Vérifications transversales (ici CSRF) |
 | `src/Security/` | Session, gestion CSRF et mots de passe |
@@ -101,7 +101,7 @@ Pour une route accessible à toute personne connectée, utiliser `grants: ['IS_A
 2. `POST /register` déclenche `CsrfMiddleware` qui vérifie ce jeton.
 3. `RegisterController` construit `RegisterUserInput` avec `allPost()`.
 4. `UserService` applique les validations et recherche les doublons via `UserRepository`.
-5. Le repository utilise PDO pour enregistrer l'entité `User`.
+5. Le repository utilise `persist()` puis `flush()` pour enregistrer l'entité `User`.
 6. Le contrôleur rend le résultat en HTML.
 
 Ces étapes montrent clairement la différence entre **contrôle technique**, **orchestration HTTP**, **règles métier** et **persistance**.
@@ -110,16 +110,16 @@ Ces étapes montrent clairement la différence entre **contrôle technique**, **
 
 Les classes concrètes sont résolues automatiquement lorsque le conteneur peut construire leurs paramètres.
 
-`config/service.php` déclare par exemple la factory PDO :
+`config/service.php` enregistre la factory de l’EntityManager.
 
 ```php
 $container->factory(
-    PDO::class,
-    static fn (): PDO => ConnectionFactory::create()->connect()
+    EntityManagerInterface::class,
+    static fn (): EntityManagerInterface => DoctrineFactory::create()
 );
 ```
 
-L'interface `ConnectionInterface` et les adaptateurs `Mysql`, `Postgresql`, `Sqlite` isolent les détails de connexion ; les repositories reçoivent toujours `PDO`.
+Le conteneur partage cette instance entre les services de la requête. La connexion PDO directe reste disponible pour d’autres exercices.
 
 Pour un paramètre scalaire, utiliser `configure()`, comme pour `UploadFileService`. Les services métiers ne doivent pas manipuler eux-mêmes le conteneur.
 
@@ -186,10 +186,7 @@ Le profil déclare au minimum `mithridatem/router:^1.7.1`,
 `mithridatem/autowiring:^1.4.2` et `mithridatem/validation:^1.2.1`.
 Les versions correctives compatibles pourront être prises en charge par Composer.
 
-`UserRepository` n'affiche plus les exceptions PDO dans la réponse HTTP :
-les erreurs remontent au gestionnaire HTTP applicatif, qui produit une
-réponse générique. `User::hydrate()` convertit les champs date SQL en
-`DateTimeImmutable` et accepte une date `updated_at` nulle.
+Doctrine hydrate les dates en `DateTimeImmutable`. Les erreurs de lecture remontent au gestionnaire HTTP. Une erreur DBAL pendant l’inscription produit un message générique.
 
 Les régressions de confidentialité SQL et d'hydratation se vérifient avec :
 
@@ -200,21 +197,11 @@ php tests/security/reproduce_repository_leak.php
 Ces tests ne remplacent pas une validation avec une base MySQL réelle,
 un serveur HTTP et des paramètres HTTPS de production.
 
-## Convention PDO pour les repositories
+## Ajouter une recherche
 
-Lorsque vous ajoutez une requête SQL avec paramètres :
+Pour un filtre simple, suivre `UserRepository::findByEmail()`. Pour une projection, consulter `findAll()` et limiter les champs aux données publiques. Utiliser des paramètres liés pour les valeurs fournies par le client.
 
-- Utiliser des paramètres positionnels `?` (indices PDO à partir de 1).
-- Préparer la requête, associer chaque valeur avec `bindValue($position, $value, PDO::PARAM_*)`, puis appeler `execute()` sans argument.
-- Choisir explicitement `PDO::PARAM_INT`, `PDO::PARAM_STR`, `PDO::PARAM_BOOL` ou `PDO::PARAM_NULL` selon la valeur réellement transmise.
-- Utiliser `bindParam()` uniquement si une liaison par référence est nécessaire (valeur de la variable susceptible de changer avant `execute()`).
-- Conserver `query()` pour une requête statique sans entrée paramétrée.
-- Garder les requêtes et leurs liaisons visibles dans le repository ; `AbstractRepository` reste réservé à la connexion PDO et aux méthodes abstraites communes, sans helper de binding.
-
-Exemple :
-
-```php
-$stmt = $this->connect->prepare('SELECT * FROM user WHERE id_user = ?');
-$stmt->bindValue(1, $id, PDO::PARAM_INT);
-$stmt->execute();
+```bash
+php bin/doctrine orm:info
+php tests/doctrine_test.php
 ```

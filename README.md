@@ -1,57 +1,45 @@
-# mvc_starter — Web avec Doctrine ORM
+# Comptes utilisateurs avec Doctrine ORM
 
-Branche expérimentale issue de `variant/web`. Les comptes et les sessions gardent leur fonctionnement initial. L’exemple `Note` utilise Doctrine ORM 3 sans Symfony Framework. Le conteneur crée l’EntityManager à la demande.
+L’entité [User](src/Entity/User.php) correspond à la table `user`. [UserRepository](src/Repository/UserRepository.php) reçoit `EntityManagerInterface` par injection. Les formulaires d’inscription et de connexion utilisent ce repository. Les rôles, la session et la validation restent gérés par le profil Web.
 
-## Essayer Doctrine sans modifier sa base
+## MySQL
 
-Avec PHP 8.2 ou supérieur, Composer et pdo_sqlite, exécuter à la racine du dépôt
+Configurer les variables `DATABASE_*` du fichier `.env` et installer `pdo_mysql`. Vérifier le mapping avec `php bin/doctrine orm:info`.
 
-```bash
-composer install
-php tests/doctrine_test.php
-```
-
-Le test utilise un fichier SQLite temporaire et le supprime à la fin. Il crée une note, la relit, change son titre et la supprime. Les appels à `clear()` permettent de vérifier les valeurs réellement enregistrées.
-
-## Explorer le mapping
-
-Pour travailler sur une base SQLite **neuve et dédiée**, créer le dossier `var` si nécessaire et renseigner ces deux lignes dans le fichier local `.env` en environnement de développement.
-
-```dotenv
-DATABASE_DRIVER=sqlite
-DATABASE_PATH=var/demo.sqlite
-```
+- **Table user existante** — Conserver les lignes et les identifiants. Tester la connexion avec un compte existant. Ne pas relancer la création du schéma.
+- **Nouvelle installation avec le script SQL** — Importer `db.sql` avec un compte autorisé à créer la base. La table est prête pour Doctrine.
+- **Base vide déjà créée** — Pour découvrir le SQL de Doctrine, utiliser les deux commandes suivantes à la place de l’import.
 
 ```bash
-php bin/doctrine orm:info
 php bin/doctrine orm:schema-tool:create --dump-sql
 php bin/doctrine orm:schema-tool:create
-php bin/doctrine orm:validate-schema
 ```
 
-La création du schéma se fait une seule fois sur la base de démonstration. Seule la table `demo_note` est mappée. Pour utiliser les comptes Web, installer aussi le schéma PDO habituel. Éviter les commandes de suppression ou de synchronisation globale sur une base partagée.
+Le mapping conserve `id_user`, `hash_password`, `img_profil`, `grant`, `created_at` et `updated_at`. La liste publique des utilisateurs exclut le mot de passe haché et les droits.
 
-Comparer [les attributs de Note](src/Entity/Note.php) avec le SQL affiché. Injecter ensuite [NoteRepository](src/Repository/NoteRepository.php) dans un service. Le [conteneur](config/service.php) fournit `EntityManagerInterface` via [DoctrineFactory](src/Database/DoctrineFactory.php). PDO et Doctrine utilisent les mêmes variables DATABASE_* et deux connexions distinctes. Leurs transactions sont indépendantes.
+## Ancienne démonstration
 
-La configuration prévoit aussi MySQL et PostgreSQL. Adapter le port et installer le pilote PDO correspondant. Pour un déploiement avec proxies classiques, générer les proxies avec `php bin/doctrine orm:generate-proxies` dans un dossier accessible en écriture. Cette démonstration ne configure pas Doctrine Migrations.
+Le profil ne crée plus de notes. Une mise à jour du générateur laisse les projets et les bases déjà créés intacts. Pour retirer l’ancienne table dans une base MySQL existante, contrôler la base sélectionnée et le contenu avant toute suppression.
 
-## Profil Web d’origine
+```sql
+SELECT DATABASE();
+SELECT COUNT(*) FROM demo_note;
+```
 
-> Référence autonome du profil `web` de [mvc_script_generator](https://github.com/mithridatem/mvc_script_generator). Ce dépôt sert à **valider** les évolutions avant leur synchronisation dans le générateur.
+Seulement si les notes peuvent être supprimées ou après sauvegarde, exécuter manuellement `DROP TABLE IF EXISTS demo_note;`. Cette commande ne cible que l’ancienne table de démonstration.
 
-**Workflow :** évolution technique → validation ici (tests et review) → synchronisation du générateur → test d'un projet généré.
+## Vérification locale
 
-Profils disponibles dans les branches : [basic](https://github.com/mithridatem/mvc_starter/tree/feat/basic-reference), [Web session/CSRF](https://github.com/mithridatem/mvc_starter/tree/variant/web), [API JWT](https://github.com/mithridatem/mvc_starter/tree/variant/api-jwt).
+```bash
+php tests/doctrine_test.php
+php tests/database_connection_test.php
+```
 
-**Ne pas synchroniser de logique métier vers le générateur.** Les exercices sur les livres et les cas d'utilisation IDOR restent dans `project_exemple`.
+Avec `pdo_sqlite`, ces tests utilisent des fichiers temporaires indépendants de la base configurée. Ils vérifient le schéma ORM et le schéma SQL historique, l’inscription, les doublons, la connexion, la modification et la suppression du compte de test.
 
----
+## Application Web
 
-# MVC Advanced — Web : sessions PHP + protection CSRF
-
-## Guide pas à pas
-
-Après génération, consulter **[docs/guide-utilisation.md](docs/guide-utilisation.md)** pour comprendre le parcours des requêtes, le rôle des composants et ajouter une fonctionnalité pas à pas.
+Consulter **[docs/guide-utilisation.md](docs/guide-utilisation.md)** pour comprendre le parcours des requêtes, le rôle des composants et ajouter une fonctionnalité pas à pas.
 
 Ce profil de référence est indépendant de l'application métier `project_exemple`.
 
@@ -65,8 +53,8 @@ Il utilise `mithridatem/router`, `mithridatem/validation` et `mithridatem/autowi
 
 ```bash
 composer install
-# Configurer le fichier .env généré (notamment DATABASE_PASSWORD)
-# Importer db.sql dans MySQL/MariaDB
+# Copier .env.example vers .env si nécessaire et configurer DATABASE_*
+# Importer db.sql uniquement pour une installation MySQL/MariaDB sans table user
 php -S 127.0.0.1:8000 -t public
 ```
 
@@ -87,14 +75,14 @@ Parcours : `GET /login`, `POST /login`, `GET /register`, `POST /register`. Les r
 - `src/Security/CsrfTokenManager.php` : génération et validation par session (par défaut).
 - `src/Security/StatelessCsrfTokenManager.php` : alternative CSRF stateless avec cookie navigateur et signature HMAC ; configuration via `CSRF_MODE`, voir [comparaison des stratégies](docs/csrf-strategies.md).
 - `src/Controller` : traitements HTTP, templates HTML.
-- `src/DTO` : entrées validées ; `src/Service` : métier ; `src/Repository` : accès PDO.
-- `config/service.php` : fabrique PDO et configuration upload.
+- `src/DTO` : entrées validées ; `src/Service` : métier ; `src/Repository` : accès aux comptes avec Doctrine ORM.
+- `config/service.php` : factories Doctrine et PDO, configuration upload.
 
-La correction d'hydratation de l'entité `User` et les placeholders SQL sont conservés.
+Doctrine hydrate les champs de date de User en objets DateTimeImmutable.
 
 ## Bases de données (MySQL, PostgreSQL, SQLite)
 
-Le profil Web utilise désormais `ConnectionInterface` et `ConnectionFactory` pour choisir son adaptateur PDO avec `DATABASE_DRIVER=mysql|pgsql|sqlite`. MySQL/MariaDB reste le choix par défaut. Les repositories conservent leur injection de `PDO`, sans ORM supplémentaire. Les schémas sont dans `db.sql` (MySQL), `database/postgresql.sql` et `database/sqlite.sql` ; les données ne sont pas migrées automatiquement.
+Voir [le guide des bases de données](docs/databases.md) pour les schémas SQL et les pilotes PDO. Doctrine utilise MySQL par défaut.
 
 Consulter [le guide des bases de données](docs/databases.md) pour la configuration des extensions PHP et l'initialisation des schémas.
 

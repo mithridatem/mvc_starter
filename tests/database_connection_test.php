@@ -7,6 +7,7 @@ require dirname(__DIR__) . '/vendor/autoload.php';
 
 use App\Database\ConnectionFactory;
 use App\Database\ConnectionInterface;
+use App\Database\DoctrineFactory;
 use App\Database\Mysql;
 use App\Database\Postgresql;
 use App\Database\Sqlite;
@@ -55,16 +56,22 @@ try {
             checkDatabase($schema !== false, 'Missing SQLite schema.');
             $pdo->exec($schema);
 
-            $repository = new UserRepository($pdo);
+            // Compatibilité avec le schéma historique importé par PDO.
+            $em = DoctrineFactory::create();
+            $repository = new UserRepository($em);
             $user = (new User('Ada', 'Lovelace', 'ada@example.test', 'hashed-password'))
                 ->setGrant('ROLE_USER');
 
             $created = $repository->create($user);
             checkDatabase($created instanceof User && $created->getId() !== null, 'SQLite insertion failed.');
+            $em->clear();
             checkDatabase($repository->find($created->getId())?->getEmail() === 'ada@example.test', 'SQLite find failed.');
             checkDatabase($repository->findByEmail('ada@example.test')?->getGrant() === 'ROLE_USER', 'SQLite email lookup failed.');
             checkDatabase(count($repository->findAll()) === 1, 'SQLite findAll failed.');
         } finally {
+            if (isset($em)) {
+                $em->getConnection()->close();
+            }
             unset($pdo, $repository);
             @unlink($file);
         }

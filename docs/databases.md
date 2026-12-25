@@ -1,6 +1,6 @@
-# Choisir le moteur de base de données (variant/web)
+# Choisir le moteur de base de données (Web Doctrine)
 
-La connexion est sélectionnée à partir de `DATABASE_DRIVER` ; les repositories continuent de recevoir `PDO` par injection de dépendances. `ConnectionInterface::connect(): PDO` définit le contrat ; `ConnectionFactory` sélectionne les implémentations `Mysql`, `Postgresql` et `Sqlite`. Le changement ne nécessite pas de modifier le contrôleur ou le service.
+`DoctrineFactory` utilise `DATABASE_DRIVER` pour la connexion DBAL. `UserRepository` reçoit `EntityManagerInterface`. Les adaptateurs PDO restent disponibles séparément.
 
 ## MySQL / MariaDB (par défaut)
 
@@ -11,10 +11,10 @@ Installer l'extension PHP `pdo_mysql`, copier `.env.example` vers `.env`, conser
 Installer `pdo_pgsql`. Dans `.env` : `DATABASE_DRIVER=pgsql`, `DATABASE_PORT=5432` et les identifiants PostgreSQL. Créer d'abord la base, puis importer `database/postgresql.sql` :
 
 ```bash
-psql -d mvc_starter_web -f database/postgresql.sql
+psql -d nom_de_la_base -f database/postgresql.sql
 ```
 
-Si nécessaire, fournir les options de connexion via les variables standard `PGHOST`, `PGUSER`, etc., ou utiliser les paramètres de `.env` pour la connexion PHP. Le schéma est compatible avec le `RETURNING id_user` de `UserRepository`.
+Si nécessaire, fournir les options de connexion via les variables standard `PGHOST`, `PGUSER`, etc., ou utiliser les paramètres de `.env` pour la connexion PHP.
 
 ## SQLite
 
@@ -36,7 +36,7 @@ Le chemin relatif est résolu depuis la racine du projet, quel que soit le répe
 ## Compatibilité et limites
 
 - Seule l'extension `ext-pdo` est imposée par Composer ; installer **une extension PDO correspondant au driver sélectionné**.
-- Le modèle de table `user` et la colonne `grant` ont des noms réservés : `UserRepository` les échappe selon le driver PDO.
+- Le modèle de table `user` et la colonne `grant` ont des noms réservés : le mapping de `User` demande à Doctrine de les échapper selon le moteur.
 - Les différents dialectes SQL ne sont pas interchangeables : adapter les futurs schémas et les éventuelles requêtes spécifiques au moteur choisi.
-- Il ne s'agit ni d'un ORM, ni d'une migration automatique : sélectionner un autre driver ne transfère pas les données existantes.
+- Sélectionner un autre driver ne transfère pas les données existantes.
 - Pour tester : `php tests/database_connection_test.php` et la recette inscription/connexion avec le moteur choisi. Le test SQLite utilise une base temporaire, si `pdo_sqlite` est disponible.
